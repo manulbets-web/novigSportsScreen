@@ -25,18 +25,40 @@ Everything runs on GitHub Actions, started by hand (`collect` workflow). Nothing
 
 18 Dec 2026
 
-- **Index: done.** 136 daily files (3 Aug to 16 Dec 2026), 93 million trade rows. Summary in
-  `data/summary/`, the lookup list in `data/index/`.
-- **Names and results: running.** The lookups run from a temporary branch of
-  manulbets-web/goalie_saves, which holds the read-only Novig key, at about 4.6 a second (Novig
-  allows the key about 5). About 82,000 college basketball markets come first, men's and women's
-  largest markets in turn, then 26,500 sampled markets from other leagues: roughly 6.5 hours.
-- **Screen: interim.** `reports/screen.md` and `reports/calib_*.md` hold women's college
-  basketball in full and men's markets with at least $6,766 staked before the start (moneylines
-  and main lines, 88% of men's stake). Smaller men's markets, which is most alternate lines, wait
-  for the lookups to finish: judged early they look badly mispriced, because the ones looked up
-  first are those that traded heavily in play, meaning the game finished near the line. The
-  reports apply that limit by themselves (`complete_cutoffs` in `screen/history.py`).
+- **Index: done.** 136 daily files (3 Aug to 16 Dec 2026), 93 million trade rows.
+- **Names and results:** college basketball complete (74,682 men's and 7,033 women's markets).
+  The 1-in-20 sample of other leagues is still being looked up, from a temporary branch of
+  manulbets-web/goalie_saves, which holds the read-only Novig key (Novig allows it about 5
+  lookups a second).
+- **Screen:** `reports/screen.md` (all leagues; unfinished ones limited to the unbiased set, see
+  `complete_cutoffs` in `screen/history.py`), `reports/calib_*.md` (are traded prices right, by
+  price band), `reports/detail_NCAAB_first_half.md`.
+
+## Findings for college basketball (28 Oct to 16 Dec 2026, before the start, before fees)
+
+Rule set beforehand: a market is worth modelling if one side loses 3% or more with a 90% interval
+that excludes zero, in both months, with enough stake to get filled.
+
+| men's market | takers' stake | takers' return (90% interval) | verdict |
+|---|---|---|---|
+| spread | $56.3M | -1.2% (-3.1 to +0.6) | no |
+| total | $47.7M | -1.3% (-3.2 to +0.7) | no |
+| moneyline | $33.9M | -0.9% (-3.0 to +1.0) | no |
+| first-half total | $1.98M | -1.7% (-5.2 to +1.6) | no |
+| **first-half spread** | $0.91M | **-9.6% (-13.9 to -5.0)** | passes; edge is the makers' |
+| **first-half moneyline** | $0.39M | **-11.7% (-18.5 to -4.2)** | passes; edge is the makers' |
+| team total | $0.33M | -5.7% (-12.3 to +1.2) | no (interval, size) |
+
+- First-half spread takers lost in each of the seven weeks; they pay 52c on average and win 47%.
+  Makers on first-half spreads and moneylines made $133,000 between them on $1.21M.
+- Alternate full-game lines: spread within 2 points of the main line -2.6% (-5.0 to -0.4),
+  2.5 to 5 points -3.5% (-7.6 to +0.4); totals within noise. Below the bar.
+- Takers more than a day before the start made +5.9% (+0.3 to +11.1) on $0.88M, +5.8% and +5.9%
+  in the two months. Weak, and it needs a better number than Novig's early price.
+- Small moneyline favourites lost more than priced this season; five earlier seasons of
+  sportsbook closing lines (10,756 games) show no such bias, so it is not counted.
+- Women's: only $0.50M staked before the start in seven weeks (about $530 a game); nine tenths
+  of women's volume is in play. Longshot buyers lose heavily, but there is no room to bet.
 
 ## What the index shows for college basketball
 
