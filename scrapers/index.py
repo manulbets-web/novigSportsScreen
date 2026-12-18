@@ -70,7 +70,7 @@ def scan_day(day: str):
             s = s[s.marketId.isin(kept)].copy()
             if not len(s):
                 continue
-            s["ts"] = pd.to_datetime(s.timestamp, utc=True, errors="coerce").astype("int64") // 10 ** 9
+            s["ts"] = pd.to_datetime(s.timestamp, utc=True, errors="coerce").dt.tz_localize(None).astype("datetime64[s]").astype("int64")
             s = s.sort_values("ts")
             gm = s.groupby("marketId")
             a = pd.DataFrame({"league": gm.league.first(), "market_type": gm.marketType.first(), "n": gm.size(),
@@ -123,7 +123,8 @@ def main() -> None:
         r = scan_day(day)
         if r is None:
             print(day, "no file", flush=True)
-            rows_done.append({"day": day, "rows": 0, "kept_markets": 0})
+            if (today - dt.date.fromisoformat(day)).days > 3:   # a recent day may only be late
+                rows_done.append({"day": day, "rows": 0, "kept_markets": 0})
             continue
         n, cols, summ, idx = r
         if len(summ):
