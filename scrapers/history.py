@@ -33,6 +33,7 @@ import re
 import sys
 import textwrap
 import threading
+import zlib
 import time
 import urllib.parse
 import urllib.request
@@ -44,6 +45,9 @@ OUT = pathlib.Path("data/history/novig")
 TARGET = ("NCAAB", "NCAAWB")
 HOST = "https://api.novig.com"
 UA = "novigSportsScreen-research/0.1"
+
+
+SLOWED = [0]      # answers of "too many requests" so far
 
 
 class Restricted(RuntimeError):
@@ -88,6 +92,8 @@ class Signed:
                     return 200, (json.loads(raw) if raw else {})
             except HTTPError as e:
                 body = e.read()[:200].decode("utf-8", "replace")
+                if e.code == 429:
+                    SLOWED[0] += 1
                 if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
                     time.sleep(float(e.headers.get("Retry-After") or 2 * (attempt + 1)))
                     continue
@@ -173,10 +179,17 @@ def tidy() -> dict:
     return {"markets": len(mrows), "outcomes": len(orows), "events": len(erows)}
 
 
-def fetch_all(api: Signed, kind: str, ids: list[str], rate: Rate, workers: int, deadline: float, run: str) -> tuple[int, int, bool]:
+def done_ids(kind: str) -> set:
+    out = set()
+    for f in glob.glob(str(OUT / f"{kind}_done*.csv")):
+        out |= set(pd.read_csv(f, dtype=str).id)
+    return out
+
+
+def fetch_all(api: Signed, kind: str, ids: list[str], rate: Rate, workers: int, deadline: float, run: str, tag: str = "") -> tuple[int, int, bool]:
     """Fetch /v3/history/<kind>/<id> for ids; write raw parts and done rows. Returns (fetched, left, restricted)."""
     (OUT / f"{kind}_raw").mkdir(parents=True, exist_ok=True)
-    done_path = OUT / f"{kind}_done.csv"
+    done_path = OUT / f"{kind}_done{tag}.csv"
     new = not done_path.exists()
     fd = open(done_path, "a", newline="")
     wd = csv.writer(fd)
@@ -243,7 +256,7 @@ def fetch_all(api: Signed, kind: str, ids: list[str], rate: Rate, workers: int, 
                 n += 1
                 if n % 2000 == 0:
                     flush()
-                    print(f"  {n}/{len(ids)} {kind}", flush=True)
+                    print(f"  {n}/{len(ids)} {kind}; told to slow down {SLOWED[0]} times", flush=True)
             if time.time() > deadline and not stop.is_set():
                 print("time budget reached", flush=True)
                 stop.set()
@@ -253,40 +266,50 @@ def fetch_all(api: Signed, kind: str, ids: list[str], rate: Rate, workers: int, 
 
 
 def main() -> None:
+    global OUT
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-minutes", type=float, default=300)
     ap.add_argument("--per-s", type=float, default=6)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--shard", type=int, default=0)
+    ap.add_argument("--shards", type=int, default=1, help="split the list by a hash of the id, for parallel jobs")
+    ap.add_argument("--out", default="", help="write answers here instead of data/history/novig")
+    ap.add_argument("--no-tidy", action="store_true", help="leave the tidy tables alone (parallel jobs would clash)")
     a = ap.parse_args()
+    if a.out:
+        OUT = pathlib.Path(a.out)
     OUT.mkdir(parents=True, exist_ok=True)
     api = Signed()
     t0 = time.time()
     deadline = t0 + a.max_minutes * 60
-    run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")
+    tag = f"_{a.shard}" if a.shards > 1 else ""
+    run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S") + (f"s{a.shard}" if a.shards > 1 else "")
     rate = Rate(a.per_s)
+    mine = lambda i: zlib.crc32(i.encode()) % a.shards == a.shard  # noqa: E731
 
     tm = traded_markets()
-    done = set(pd.read_csv(OUT / "markets_done.csv", dtype=str).id) if (OUT / "markets_done.csv").exists() else set()
+    tm = tm[[mine(i) for i in tm.market_id]]
+    done = done_ids("markets")
     todo = tm[~tm.market_id.isin(done)]
     ids = todo.market_id.tolist()[: a.limit or None]
-    print(f"{len(tm):,} listed markets ({int(tm['rank'].eq(0).sum()):,} in the target leagues); {len(done):,} looked up; "
-          f"{len(ids):,} to fetch", flush=True)
-    n, left, restricted = fetch_all(api, "markets", ids, rate, a.workers, deadline, run)
+    print(f"{len(tm):,} listed markets in this shard ({int(tm['rank'].eq(0).sum()):,} in the target leagues); "
+          f"{len(tm) - len(todo):,} looked up; {len(ids):,} to fetch", flush=True)
+    # markets get most of the time; events always get a turn, so partial results can be used
+    n, left, restricted = fetch_all(api, "markets", ids, rate, a.workers, t0 + 0.8 * a.max_minutes * 60, run, tag)
     left += max(len(todo) - len(ids), 0)
 
     ev_left = 0
     if not restricted:
         want = {m.get("eventId") for m in read_raw("markets")} - {None, ""}
-        edone = set(pd.read_csv(OUT / "events_done.csv", dtype=str).id) if (OUT / "events_done.csv").exists() else set()
-        eids = sorted(want - edone)
-        print(f"{len(want):,} events referenced; {len(eids):,} to fetch", flush=True)
+        eids = sorted(i for i in want - done_ids("events") if mine(i))
+        print(f"{len(want):,} events referenced; {len(eids):,} to fetch in this shard", flush=True)
         if eids:
-            _, ev_left, restricted = fetch_all(api, "events", eids, rate, a.workers, deadline, run)
-    counts = tidy()
-    (OUT / "history_left.txt").write_text(str(left + ev_left))
-    (OUT / "summary.json").write_text(json.dumps({"run": run, "listed_markets": len(tm), **counts, "left": left + ev_left,
-                                                  "restricted": restricted}, indent=1))
+            ne, ev_left, restricted = fetch_all(api, "events", eids, rate, a.workers, deadline, run, tag)
+    counts = {} if a.no_tidy else tidy()
+    (OUT / f"history_left{tag}.txt").write_text(str(left + ev_left))
+    (OUT / f"summary{tag}.json").write_text(json.dumps({"run": run, "listed_markets": len(tm), **counts, "left": left + ev_left,
+                                                        "restricted": restricted}, indent=1))
     print(f"markets fetched this run {n:,}; left {left:,} markets, {ev_left:,} events; tidy tables {counts}; "
           f"{(time.time() - t0) / 60:.0f} min", flush=True)
 
