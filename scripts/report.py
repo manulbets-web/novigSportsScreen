@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from screen.history import load  # noqa: E402
+from screen.history import complete_cutoffs, keep_complete, load  # noqa: E402
 
 LEAD = {0: "in play", 1: "last 15 min", 2: "15-60 min", 3: "1-6 h", 4: "6-24 h", 5: "over a day"}
 STAKE = {0: "under $25", 1: "$25-250", 2: "$250 and over"}
@@ -104,7 +104,8 @@ def main() -> None:
                    "fee_charged", "fee_pregame", "fee_live"]].rename(columns={"side": "outcome_side"}), on="outcome_id", how="inner")
     cover = d.groupby("league").agg(stake=("cost", "sum"), settled=("cost", lambda s: s[d.loc[s.index, "y"].notna()].sum()),
                                     void=("cost", lambda s: s[d.loc[s.index, "void"]].sum()))
-    d = d[d.y.notna()].copy()
+    cut = complete_cutoffs(h)
+    d = keep_complete(d[d.y.notna()], cut).copy()
     d["profit"] = d.qty * d.y - d.cost
     d["price"] = d.cost / d.qty
     d["pre"] = d.lead_b > 0
@@ -115,6 +116,14 @@ def main() -> None:
          "side's profit is contracts x result - cost. Returns are profit / stake, before fees. Intervals are 90% and resample games.",
          "Voided markets (paid at a fair value) and unsettled ones are left out.", ""]
 
+    part = {lg: v for lg, v in cut.items() if v > 0 and lg in set(d.league)}
+    if part:
+        L += ["**Lookups are unfinished.** Markets are looked up largest total stake first, and that total includes in-play "
+              "trading, so a small market already looked up is one whose game finished near its line. To avoid that bias, each "
+              "unfinished league is limited here to markets whose pre-start stake alone guaranteed a lookup: "
+              + ", ".join(f"{lg} at least ${v:,.0f}" for lg, v in sorted(part.items(), key=lambda kv: -kv[1])) + ". "
+              "Smaller markets, which is most alternate lines, are not in yet.", ""]
+    js["cutoffs"] = part
     L += ["## 1. Every league, before the start", "",
           "Takers' return on trades made before the event's start time. Leagues other than the targets are a fixed 1-in-20 sample of "
           "markets; their stake is scaled up by 20 here.", "",

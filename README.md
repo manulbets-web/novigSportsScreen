@@ -31,10 +31,12 @@ Everything runs on GitHub Actions, started by hand (`collect` workflow). Nothing
   manulbets-web/goalie_saves, which holds the read-only Novig key, at about 4.6 a second (Novig
   allows the key about 5). About 82,000 college basketball markets come first, men's and women's
   largest markets in turn, then 26,500 sampled markets from other leagues: roughly 6.5 hours.
-- **Screen: built.** Tested on tennis, whose lookups were already made in
-  manulbets-web/tennisModel and are copied in as `data/history/seed_tennis/`.
-  `reports/screen.md` is **partial** until the lookups finish: so far it holds only the 1,600
-  largest men's college basketball markets (moneylines and main lines).
+- **Screen: interim.** `reports/screen.md` and `reports/calib_*.md` hold women's college
+  basketball in full and men's markets with at least $6,766 staked before the start (moneylines
+  and main lines, 88% of men's stake). Smaller men's markets, which is most alternate lines, wait
+  for the lookups to finish: judged early they look badly mispriced, because the ones looked up
+  first are those that traded heavily in play, meaning the game finished near the line. The
+  reports apply that limit by themselves (`complete_cutoffs` in `screen/history.py`).
 
 ## What the index shows for college basketball
 

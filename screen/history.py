@@ -35,3 +35,25 @@ def load() -> pd.DataFrame:
     d["start"] = (st.dt.tz_localize(None).astype("datetime64[s]").astype("int64")).where(st.notna(), -1)
     d["strike"] = pd.to_numeric(d.strike, errors="coerce")
     return d
+
+
+def complete_cutoffs(h: pd.DataFrame) -> dict:
+    """While lookups are unfinished, which markets can be analysed without bias.
+
+    Markets are looked up largest total stake first, and total stake includes in-play trading.
+    A small market that has been looked up is therefore one that traded heavily in play, which
+    means the game finished near its line: its pre-start prices then look badly wrong when they
+    were not. For each league this gives the largest total stake among markets not yet looked
+    up; any market whose PRE-START stake is at least that was certain to be looked up whatever
+    happened in play. 0 once a league is complete."""
+    i = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob("data/index/part-*.parquet"))], ignore_index=True)
+    m = i.groupby("marketId").agg(league=("league", "first"), stake=("stake", "sum"))
+    left = m[~m.index.isin(set(h.market_id))]
+    return left.groupby("league").stake.max().to_dict()
+
+
+def keep_complete(d: pd.DataFrame, cut: dict) -> pd.DataFrame:
+    """Rows of d (cells joined to outcomes) on markets whose pre-start takers' stake reaches the league's cutoff."""
+    pre = d[(d.lead_b > 0) & (d.side == "TAKER")].groupby("market_id").cost.sum()
+    need = d.league.map(cut).fillna(0.0)
+    return d[d.market_id.map(pre).fillna(0.0).values >= need.values]
