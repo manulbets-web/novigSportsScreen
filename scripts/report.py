@@ -158,7 +158,7 @@ def main() -> None:
             ms = sl.groupby(["event_id", "market_type", "strike"]).cost.sum().reset_index().sort_values("cost").drop_duplicates(
                 ["event_id", "market_type"], keep="last").rename(columns={"strike": "main"})[["event_id", "market_type", "main"]]
             sl = sl.merge(ms, on=["event_id", "market_type"])
-            dist = (sl.strike.abs() - sl.main.abs()).abs()
+            dist = (sl.strike - sl.main).abs()
             sl["alt"] = np.select([dist == 0, dist <= 2, dist <= 5], ["main line", "within 2 points", "2.5 to 5 points"], "over 5 points")
             J["by_alt"] = {}
             for mt in [m for m in types if m in ("SPREAD", "TOTAL", "SPREAD_1H", "TOTAL_1H")]:
