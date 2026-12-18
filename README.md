@@ -23,4 +23,35 @@ Everything runs on GitHub Actions, started by hand (`collect` workflow). Nothing
 
 ## Status
 
-18 Dec 2026: step 1 running.
+18 Dec 2026
+
+- **Index: done.** 136 daily files (3 Aug to 16 Dec 2026), 93 million trade rows. Summary in
+  `data/summary/`, the lookup list in `data/index/`.
+- **Names and results: waiting for the key.** The `history` job needs the read-only Novig key as
+  the repository secrets `NOVIG_KEY_ID` and `NOVIG_PRIVATE_KEY`. About 82,000 college basketball
+  markets and 27,000 sampled markets from other leagues are listed.
+- **Screen: built and tested on tennis**, whose lookups were already made in
+  manulbets-web/tennisModel and are copied in as `data/history/seed_tennis/`.
+  `reports/screen.md` currently shows tennis only.
+
+## What the index shows for college basketball
+
+Takers' stake on straight bets, 28 Oct to 16 Dec 2026:
+
+| | men (NCAAB) | women (NCAAWB) |
+|---|---|---|
+| all markets | $235.0M on 74,685 markets | $4.2M on 7,033 markets |
+| moneyline | $95.1M | $3.1M |
+| spread (all lines) | $72.1M | $0.55M |
+| total (all lines) | $63.9M | $0.56M |
+| first-half total, spread, moneyline | $2.1M, $1.0M, $0.4M | almost none |
+| team totals | $0.35M | almost none |
+
+Men's spreads and totals are spread over many alternate lines: half the spread stake sits on
+1,332 of 29,029 markets, and the median market has about $350 staked in 8 trades. Women's
+volume is small but growing, from about $0.1M a week in early November to $1.3M a week in December.
+
+## Run
+
+Actions, `collect` workflow, by hand: `index` (new days), `history` (lookups; set `chain` to
+`true` to let it continue until done), `cells`, then `python scripts/report.py`.
