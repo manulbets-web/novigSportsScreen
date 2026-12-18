@@ -1,0 +1,6 @@
+pandas
+numpy
+pyarrow
+requests
+cryptography>=42
+pytest

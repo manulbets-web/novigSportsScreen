@@ -1,0 +1,40 @@
+name: collect
+
+# Manual only. Nothing here runs on a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "space-separated: index"
+        default: "index"
+      max_minutes:
+        description: "time budget per job, minutes"
+        default: "300"
+      max_days:
+        description: "index: only the last N missing days of each shard (0 = all)"
+        default: "0"
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    if: contains(format(' {0} ', github.event.inputs.jobs), ' index ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    concurrency: {group: "index-${{ matrix.shard }}", cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet -r requirements.txt
+      - name: scan the daily trade files
+        continue-on-error: true
+        run: python scrapers/index.py --shard ${{ matrix.shard }} --shards 6 --max-minutes ${{ github.event.inputs.max_minutes }} --max-days ${{ github.event.inputs.max_days }}
+      - name: commit
+        if: always()
+        run: .github/commit.sh "data" index-${{ matrix.shard }}
