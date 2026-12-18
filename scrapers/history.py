@@ -33,7 +33,6 @@ import re
 import sys
 import textwrap
 import threading
-import zlib
 import time
 import urllib.parse
 import urllib.request
@@ -286,7 +285,7 @@ def main() -> None:
     tag = f"_{a.shard}" if a.shards > 1 else ""
     run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S") + (f"s{a.shard}" if a.shards > 1 else "")
     rate = Rate(a.per_s)
-    mine = lambda i: zlib.crc32(i.encode()) % a.shards == a.shard  # noqa: E731
+    mine = lambda i: int(hashlib.md5(i.encode()).hexdigest()[:8], 16) % a.shards == a.shard  # noqa: E731
 
     tm = traded_markets()
     tm = tm[[mine(i) for i in tm.market_id]]

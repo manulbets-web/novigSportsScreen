@@ -8,7 +8,7 @@ keeps two small things:
                               takers' stake
   data/index/part-*.parquet   one row per market and day for the markets kept as the lookup
                               frame: every market of the TARGET leagues, and a fixed 1-in-N
-                              sample (by a hash of the market ID) of every other league.
+                              sample (by an MD5 hash of the market ID) of every other league.
                               Straight trades only: taker trades, stake, contracts, first and
                               last trade time, and the last traded outcome and price.
 
@@ -20,11 +20,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import pathlib
 import time
 import urllib.error
 import urllib.request
-import zlib
 
 import numpy as np
 import pandas as pd
@@ -38,7 +38,7 @@ OUT = pathlib.Path("data")
 
 
 def keep_market(market_id: str, league: str) -> bool:
-    return league in TARGET or zlib.crc32(market_id.encode()) % SAMPLE_1_IN == 0
+    return league in TARGET or int(hashlib.md5(market_id.encode()).hexdigest()[:8], 16) % SAMPLE_1_IN == 0
 
 
 def scan_day(day: str):
