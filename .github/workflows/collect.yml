@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "space-separated: index"
+        description: "space-separated: index history cells"
         default: "index"
       max_minutes:
         description: "time budget per job, minutes"
@@ -13,9 +13,16 @@ on:
       max_days:
         description: "index: only the last N missing days of each shard (0 = all)"
         default: "0"
+      chain:
+        description: "history: start the next run by itself until nothing is left"
+        default: "false"
+      per_s:
+        description: "history: lookups per second"
+        default: "6"
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   index:
@@ -38,3 +45,58 @@ jobs:
       - name: commit
         if: always()
         run: .github/commit.sh "data" index-${{ matrix.shard }}
+
+  # Names, lines, start times and results. Needs the read-only Novig key as the repository
+  # secrets NOVIG_KEY_ID and NOVIG_PRIVATE_KEY; without them the job prints NO_KEY and stops.
+  history:
+    if: contains(format(' {0} ', github.event.inputs.jobs), ' history ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    concurrency: {group: history, cancel-in-progress: false}
+    env:
+      NOVIG_KEY_ID: ${{ secrets.NOVIG_KEY_ID }}
+      NOVIG_PRIVATE_KEY: ${{ secrets.NOVIG_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet -r requirements.txt
+      - name: look up traded markets and their events
+        continue-on-error: true
+        run: python scrapers/history.py --max-minutes ${{ github.event.inputs.max_minutes }} --per-s ${{ github.event.inputs.per_s }} --workers 6
+      - name: commit
+        if: always()
+        run: .github/commit.sh data/history history
+      - name: chain
+        if: always() && github.event.inputs.chain == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAXMIN: ${{ github.event.inputs.max_minutes }}
+          PERS: ${{ github.event.inputs.per_s }}
+        run: |
+          L=$(cat data/history/novig/history_left.txt 2>/dev/null || echo 0)
+          R=$(python -c "import json;print(json.load(open('data/history/novig/summary.json')).get('restricted'))" 2>/dev/null || echo False)
+          echo "$L left; restricted=$R"
+          if [ "$L" -gt 0 ] && [ "$R" != "True" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/collect.yml/dispatches" -f ref=main -f "inputs[jobs]=history" -f "inputs[chain]=true" -f "inputs[max_minutes]=$MAXMIN" -f "inputs[per_s]=$PERS"
+          fi
+
+  cells:
+    if: contains(format(' {0} ', github.event.inputs.jobs), ' cells ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    concurrency: {group: "cells-${{ matrix.shard }}", cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet -r requirements.txt
+      - name: add up trades by outcome, side and time to start
+        run: python scrapers/cells.py --shard ${{ matrix.shard }} --shards 6
+      - name: commit
+        if: always()
+        run: .github/commit.sh data/cells cells-${{ matrix.shard }}
