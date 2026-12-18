@@ -49,7 +49,8 @@ def complete_cutoffs(h: pd.DataFrame) -> dict:
     i = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob("data/index/part-*.parquet"))], ignore_index=True)
     m = i.groupby("marketId").agg(league=("league", "first"), stake=("stake", "sum"))
     left = m[~m.index.isin(set(h.market_id))]
-    return left.groupby("league").stake.max().to_dict()
+    cut = left.groupby("league").stake.max()
+    return cut[cut >= 50].to_dict()          # a few dollars on markets Novig no longer answers for is not "unfinished"
 
 
 def keep_complete(d: pd.DataFrame, cut: dict) -> pd.DataFrame:

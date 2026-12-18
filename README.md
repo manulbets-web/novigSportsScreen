@@ -26,10 +26,10 @@ Everything runs on GitHub Actions, started by hand (`collect` workflow). Nothing
 18 Dec 2026
 
 - **Index: done.** 136 daily files (3 Aug to 16 Dec 2026), 93 million trade rows.
-- **Names and results:** college basketball complete (74,682 men's and 7,033 women's markets).
-  The 1-in-20 sample of other leagues is still being looked up, from a temporary branch of
-  manulbets-web/goalie_saves, which holds the read-only Novig key (Novig allows it about 5
-  lookups a second).
+- **Names and results: done.** 108,265 markets and 7,509 events: college basketball in full
+  (74,685 men's and 7,033 women's markets) and a 1-in-20 sample of every other league. The
+  lookups ran from a temporary branch of manulbets-web/goalie_saves, which holds the read-only
+  Novig key (Novig allows it about 5 lookups a second); that branch is empty again.
 - **Screen:** `reports/screen.md` (all leagues; unfinished ones limited to the unbiased set, see
   `complete_cutoffs` in `screen/history.py`), `reports/calib_*.md` (are traded prices right, by
   price band), `reports/detail_NCAAB_first_half.md`.
@@ -59,6 +59,26 @@ that excludes zero, in both months, with enough stake to get filled.
   sportsbook closing lines (10,756 games) show no such bias, so it is not counted.
 - Women's: only $0.50M staked before the start in seven weeks (about $530 a game); nine tenths
   of women's volume is in play. Longshot buyers lose heavily, but there is no room to bet.
+
+## Other leagues (1-in-20 sample of markets, before the start)
+
+No league's takers lose or win clearly overall. Of 52 league-and-market cells with enough games,
+7 have a 90% interval that excludes zero, where about 5 would by chance, so each needs a full
+lookup before it is believed:
+
+| league and market | games | takers' return (90% interval) | stake, scaled to the full league |
+|---|---|---|---|
+| NFL first touchdown scorer | 125 | -18.8% (-23.7 to -14.4) | $9.2M |
+| NFL receptions | 174 | -14.7% (-22.1 to -6.8) | $21.6M |
+| MLB spread | 197 | -19.3% (-28.3 to -6.8) | $21.4M |
+| MLB total bases | 272 | -11.9% (-21.3 to -2.2) | $1.3M |
+| MLB first-half total | 67 | -35.1% (-57.1 to -8.8) | $2.3M |
+| NBA rebounds | 343 | +8.8% (+1.7 to +15.4) | $15.4M |
+| NFL rushing and receiving yards | 68 | +28.9% (+0.3 to +50.1) | $0.5M |
+
+The Answer Key follow-up (first-half and team-total trades priced one by one) is in
+manulbets-web/cbb-line-movement, `data/analysis/NOVIG_TRADES.md`; its trade extract comes from
+`scrapers/extract.py` here.
 
 ## What the index shows for college basketball
 
