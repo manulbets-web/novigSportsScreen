@@ -285,7 +285,8 @@ def main() -> None:
     tag = f"_{a.shard}" if a.shards > 1 else ""
     run = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S") + (f"s{a.shard}" if a.shards > 1 else "")
     rate = Rate(a.per_s)
-    mine = lambda i: int(hashlib.md5(i.encode()).hexdigest()[:8], 16) % a.shards == a.shard  # noqa: E731
+    # other digits of the hash than the index sample uses, so shards come out even
+    mine = lambda i: int(hashlib.md5(i.encode()).hexdigest()[8:16], 16) % a.shards == a.shard  # noqa: E731
 
     tm = traded_markets()
     tm = tm[[mine(i) for i in tm.market_id]]
