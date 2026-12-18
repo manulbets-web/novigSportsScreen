@@ -8,7 +8,7 @@ It needs a Novig API key. Use a READ-ONLY key, stored as the repository secrets 
 NOVIG_PRIVATE_KEY. The key is read from the environment and never written or printed.
 
 Looks up the markets listed by scrapers/index.py that are not fetched yet: the target leagues
-first, largest stake first, then the 1-in-20 sample of the other leagues; then the events those
+first (each league's largest markets in turn), then the 1-in-20 sample of the other leagues; then the events those
 markets belong to. Markets already in data/history/seed_*/ are skipped. Resumable.
 -> data/history/novig/markets_raw/, events_raw/ (answers as given)
    data/history/novig/markets.csv.gz, outcomes.csv.gz, events.csv.gz (tidy, rebuilt each run)
@@ -138,7 +138,10 @@ def traded_markets() -> pd.DataFrame:
         seen |= set(pd.read_csv(f, usecols=["market_id"], dtype=str).market_id)
     m = m[~m.market_id.isin(seen)]
     m["rank"] = (~m.league.isin(TARGET)).astype(int)
-    return m.sort_values(["rank", "stake"], ascending=[True, False])
+    m = m.sort_values("stake", ascending=False)
+    # within the target leagues take each league's largest markets in turn, so the small league is not left to the end
+    m["turn"] = m.groupby("league").cumcount().where(m["rank"].eq(0), 0)
+    return m.sort_values(["rank", "turn", "stake"], ascending=[True, True, False])
 
 
 def read_raw(kind: str) -> list[dict]:
@@ -274,11 +277,15 @@ def main() -> None:
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--shards", type=int, default=1, help="split the list by a hash of the id, for parallel jobs")
     ap.add_argument("--out", default="", help="write answers here instead of data/history/novig")
+    ap.add_argument("--tidy-only", action="store_true", help="rebuild the tidy tables from the saved answers; no key needed")
     ap.add_argument("--no-tidy", action="store_true", help="leave the tidy tables alone (parallel jobs would clash)")
     a = ap.parse_args()
     if a.out:
         OUT = pathlib.Path(a.out)
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.tidy_only:
+        print(tidy())
+        return
     api = Signed()
     t0 = time.time()
     deadline = t0 + a.max_minutes * 60
