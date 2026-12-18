@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "space-separated: index history cells"
+        description: "space-separated: index history cells extract"
         default: "index"
       max_minutes:
         description: "time budget per job, minutes"
@@ -100,3 +100,24 @@ jobs:
       - name: commit
         if: always()
         run: .github/commit.sh data/cells cells-${{ matrix.shard }}
+
+  # Trade-level detail for one league (first-half and team-total trades, main-market price paths).
+  extract:
+    if: contains(format(' {0} ', github.event.inputs.jobs), ' extract ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    concurrency: {group: "extract-${{ matrix.shard }}", cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet -r requirements.txt
+      - name: pull trade detail
+        run: python scrapers/extract.py --league NCAAB --shard ${{ matrix.shard }} --shards 6
+      - name: commit
+        if: always()
+        run: .github/commit.sh data/extract extract-${{ matrix.shard }}
