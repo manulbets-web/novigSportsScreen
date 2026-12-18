@@ -27,12 +27,14 @@ Everything runs on GitHub Actions, started by hand (`collect` workflow). Nothing
 
 - **Index: done.** 136 daily files (3 Aug to 16 Dec 2026), 93 million trade rows. Summary in
   `data/summary/`, the lookup list in `data/index/`.
-- **Names and results: waiting for the key.** The `history` job needs the read-only Novig key as
-  the repository secrets `NOVIG_KEY_ID` and `NOVIG_PRIVATE_KEY`. About 82,000 college basketball
-  markets and 27,000 sampled markets from other leagues are listed.
-- **Screen: built and tested on tennis**, whose lookups were already made in
+- **Names and results: running.** The lookups run from a temporary branch of
+  manulbets-web/goalie_saves, which holds the read-only Novig key, at about 4.6 a second (Novig
+  allows the key about 5). About 82,000 college basketball markets come first, men's and women's
+  largest markets in turn, then 26,500 sampled markets from other leagues: roughly 6.5 hours.
+- **Screen: built.** Tested on tennis, whose lookups were already made in
   manulbets-web/tennisModel and are copied in as `data/history/seed_tennis/`.
-  `reports/screen.md` currently shows tennis only.
+  `reports/screen.md` is **partial** until the lookups finish: so far it holds only the 1,600
+  largest men's college basketball markets (moneylines and main lines).
 
 ## What the index shows for college basketball
 
