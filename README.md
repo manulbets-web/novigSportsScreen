@@ -80,6 +80,27 @@ The Answer Key follow-up (first-half and team-total trades priced one by one) is
 manulbets-web/cbb-line-movement, `data/analysis/NOVIG_TRADES.md`; its trade extract comes from
 `scrapers/extract.py` here.
 
+## Crowd rank of the price (CRV) against closing line value (CLV)
+
+`scrapers/extract_all.py` pulls every pre-start taker trade on every looked-up market (5.8 million,
+all leagues); `screen/crv.py` scores every position (each trade's taker and maker) by CRV, the share
+of other contracts on the same outcome bought at a worse price, and by CLV against a two-sided
+closing mid; `scripts/crv_report.py` writes `reports/crv.md` and `reports/crv/*.json`.
+
+Findings (18 Dec 2026, before fees):
+
+- Out of sample, a bettor type's average CRV on half the games predicted its ROI on the other half
+  about as well as its CLV (rank correlation 0.09 each for takers); past ROI predicted nothing (0.01).
+- CRV is much steadier across halves (0.65 against 0.47), so it settles with fewer bets, and it can
+  score 97% of positions against 63% for CLV, which needs a recent close.
+- Where closes were wide (over 3c) or in halves and team totals, the close forecast results no better
+  than the crowd's average price, and CRV did at least as well as CLV. Where the line moved more than
+  5c, the close was clearly the better forecast and CLV predicted better.
+- CRV cannot see the side picked: every outcome's CRV averages 0.5. Most of takers' losses in
+  alternate lines, halves and team totals, and props come from the side, not the price.
+- "ROI by CRV decile" is not evidence: on one outcome CRV is price reversed, so better-ranked
+  positions always earned more. Every test here scores on different games from the results.
+
 ## What the index shows for college basketball
 
 Takers' stake on straight bets, 28 Oct to 16 Dec 2026:
