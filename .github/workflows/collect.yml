@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "space-separated: index history cells extract"
+        description: "space-separated: index history cells extract extract_all"
         default: "index"
       max_minutes:
         description: "time budget per job, minutes"
@@ -121,3 +121,24 @@ jobs:
       - name: commit
         if: always()
         run: .github/commit.sh data/extract extract-${{ matrix.shard }}
+
+  # Every pre-start taker trade on every looked-up market, all leagues (price-quality measures).
+  extract_all:
+    if: contains(format(' {0} ', github.event.inputs.jobs), ' extract_all ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    concurrency: {group: "extract-all-${{ matrix.shard }}", cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet -r requirements.txt
+      - name: pull pre-start trades
+        run: python scrapers/extract_all.py --shard ${{ matrix.shard }} --shards 6
+      - name: commit
+        if: always()
+        run: .github/commit.sh data/extract extract-all-${{ matrix.shard }}
